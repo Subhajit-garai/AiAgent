@@ -3,12 +3,15 @@ import { Memory } from "../memory/Memory.js";
 import { ToolRegistry } from "../tools/ToolRegistry.js";
 import { Planner, Plan } from "./Planner.js";
 import { logger } from "../utils/logger.js";
+import { Formatter } from "./formatter.js";
 
 export interface AgentConfig {
   name: string;
   provider: Provider;
   memory: Memory;
   tools?: ToolRegistry;
+  planner?: boolean;
+  formatter?: Formatter;
   systemPrompt?: string;
   maxIterations?: number;
 }
@@ -18,7 +21,8 @@ export class Agent {
   private provider: Provider;
   private memory: Memory;
   private tools: ToolRegistry;
-  private planner: Planner;
+  private planner: Planner | null;
+  private formatter?: Formatter | null;
   private systemPrompt: string;
   private maxIterations: number;
 
@@ -27,11 +31,16 @@ export class Agent {
     this.provider = config.provider;
     this.memory = config.memory;
     this.tools = config.tools || new ToolRegistry();
-    this.planner = new Planner(this.provider);
+    config.planner
+      ? ((this.planner = new Planner(this.provider)),
+        logger.info(`[Agent: ${this.name}] init planner .`))
+      : (this.planner = null);
     this.systemPrompt =
       config.systemPrompt ||
-      `You are an autonomous AI Agent named ${this.name}. You solve tasks by thinking step by step and using available tools.`;
+      `You are an autonomous AI Agent named ${this.name}.`;
     this.maxIterations = config.maxIterations || 10;
+
+    this.formatter = config.formatter ? config.formatter : null;
   }
 
   getToolRegistry(): ToolRegistry {
@@ -42,16 +51,59 @@ export class Agent {
     logger.info(`[Agent: ${this.name}] Starting task: "${task}"`);
 
     // 1. Create execution plan
-    const plan = await this.planner.createPlan(task);
-    logger.info(
-      `[Agent: ${this.name}] Created plan with ${plan.steps.length} steps.`,
-    );
 
+    // here optimization is need to make ai Agent better like how i use memory to give context to llm
     // Initialize session memory
-    await this.memory.addMessage({
-      role: "system",
-      content: `${this.systemPrompt}\nHere is the plan for this task:\n${plan.steps.map((s) => `${s.id}. ${s.description}`).join("\n")}`,
-    });
+
+    if (this.planner) {
+      const plan = await this.planner.createPlan(task);
+
+      logger.info(
+        `[Agent: ${this.name}] Created plan with ${plan.steps.length} steps.`,
+      );
+
+      await this.memory.addMessage({
+        role: "system",
+        content: `${this.systemPrompt}\nHere is the plan for this task:\n${plan.steps.map((s) => `${s.id}. ${s.description}`).join("\n")}`,
+      });
+    } else {
+      await this.memory.addMessage({
+        role: "system",
+        content: `${this.systemPrompt}`,
+      });
+    }
+
+    // init tools if provided
+
+    if (this.tools.getAll().length > 0) {
+      await this.memory.addMessage({
+        role: "system",
+        content: `use available tool when need to execute some task.\nHere are the available tools:\n${this.tools
+          .getAll()
+          .map((t) => t.name + "->" + t.description)
+          .join("\n")}`,
+      });
+    }
+
+    if (this.formatter) {
+      // await this.memory.addMessage(...this.formatter.get().getMessages());
+
+      await this.memory.addMessage({
+        role: "system",
+        content: `
+       If any tool have then tool infomation will provided. if not then not need to call any tool.
+       how give output : 
+        '#sg#' use this for start and end of json.
+       #sg#
+       {
+       "FINAL_ANS": "for final ans . eg FINAL_ANS: This is a sample output.",
+       "SUMMARY": "for summary of task and how you done it , short and clear.",
+       "TOOL": "for  call tool" or "null ",
+       "ARGS": "Tool Arguments" or "null "
+    }#sg#
+      `,
+      });
+    }
 
     await this.memory.addMessage({
       role: "user",
@@ -69,50 +121,78 @@ export class Agent {
       const history = await this.memory.getMessages();
       const response = await this.provider.chat(history);
 
-      // Save LLM's thought to memory
-      await this.memory.addMessage({
-        role: "assistant",
-        content: response.text,
-      });
+      // let response: any;
+      // response = { text: "i will help you" };
 
+      // logger.info("response ---->", response.text);
+
+      const match = response.text.match(/#sg#\s*([\s\S]*?)\s*#sg#/);
+      if (!match) throw new Error("match not found");
+
+      let ValidResponse = JSON.parse(match[1]);
+
+      // logger.info("ValidResponse ---->", ValidResponse);
+
+      if (ValidResponse.SUMMARY) {
+        await this.memory.addMessage({
+          role: "assistant",
+          content: ValidResponse.SUMMARY,
+        });
+      }
+
+      // Save LLM's thought to memory
+
+      logger.info(
+        `[Agent: ${this.name}] cost of response --->`,
+        response.usage,
+      );
+
+      // tool
       // Simple regex parser to check if a tool call was requested.
       // E.g., Tool: tool_name, Args: { ... }
-      const toolCallMatch = response.text.match(/Tool:\s*(\w+)/i);
-      const argsMatch = response.text.match(/Args:\s*(\{.*\})/i);
 
-      if (toolCallMatch && this.tools.has(toolCallMatch[1])) {
-        const toolName = toolCallMatch[1];
-        let args = {};
-        try {
-          if (argsMatch) {
-            args = JSON.parse(argsMatch[1]);
+      if (ValidResponse.TOOL != "null ") {
+        const toolCallMatch = ValidResponse.TOOL;
+        const argsMatch = ValidResponse.ARGS;
+
+        logger.info(`[Agent: ${this.name}] Tool call match:`, toolCallMatch);
+        logger.info(`[Agent: ${this.name}] Args match:`, argsMatch);
+
+        if (toolCallMatch && this.tools.has(toolCallMatch)) {
+          const toolName = toolCallMatch;
+          let args = {};
+          try {
+            if (argsMatch) {
+              args = JSON.parse(argsMatch);
+            }
+          } catch (e) {
+            logger.warn(`Failed to parse tool arguments: ${argsMatch}`);
           }
-        } catch (e) {
-          logger.warn(`Failed to parse tool arguments: ${argsMatch?.[1]}`);
-        }
 
-        logger.info(
-          `[Agent: ${this.name}] Executing tool: ${toolName} with args:`,
-          args,
-        );
-        try {
-          const toolResult = await this.tools.execute(toolName, args);
-          await this.memory.addMessage({
-            role: "tool",
-            name: toolName,
-            content: JSON.stringify(toolResult),
-          });
-        } catch (err: any) {
-          await this.memory.addMessage({
-            role: "tool",
-            name: toolName,
-            content: `Error executing tool: ${err.message}`,
-          });
+          logger.info(
+            `[Agent: ${this.name}] Executing tool: ${toolName} with args:`,
+            args,
+          );
+          try {
+            const toolResult = await this.tools.execute(toolName, args);
+            await this.memory.addMessage({
+              role: "tool",
+              name: toolName,
+              content: JSON.stringify(toolResult),
+            });
+          } catch (err: any) {
+            await this.memory.addMessage({
+              role: "tool",
+              name: toolName,
+              content: `Error executing tool: ${err.message}`,
+            });
+          }
+        } else {
+          // No tool requested, agent finished or has given final answer
+          logger.info(`[Agent: ${this.name}] Execution complete.`);
+
+          return ValidResponse.FINAL_ANS ? ValidResponse.FINAL_ANS : "None";
         }
-      } else {
-        // No tool requested, agent finished or has given final answer
-        logger.info(`[Agent: ${this.name}] Execution complete.`);
-        return response.text;
       }
     }
 

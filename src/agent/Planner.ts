@@ -1,10 +1,10 @@
-import { Provider } from '../llm/Provider.js';
+import { Provider } from "../llm/Provider.js";
 
 export interface PlanStep {
   id: number;
   description: string;
   dependsOn?: number[];
-  status: 'pending' | 'in_progress' | 'completed' | 'failed';
+  status: "pending" | "in_progress" | "completed" | "failed";
   assignedTool?: string;
 }
 
@@ -30,19 +30,22 @@ Goal: ${goal}
 Generate a list of steps.`;
 
     const result = await this.provider.generate(prompt);
-    
+
     // In a production agent, we would request JSON output and parse it.
     // For this skeleton, we parse lines or generate dummy steps alongside the LLM's raw thoughts.
     const steps: PlanStep[] = [];
-    const lines = result.text.split('\n').filter(l => l.trim().length > 0);
-    
+    const lines = result.text.split("\n").filter((l) => l.trim().length > 0);
+
     let stepId = 1;
     for (const line of lines) {
-      if (line.match(/^\d+\./) || line.startsWith('-')) {
+      if (line.match(/^\d+\./) || line.startsWith("-")) {
         steps.push({
           id: stepId++,
-          description: line.replace(/^\d+\.\s*/, '').replace(/^-\s*/, '').trim(),
-          status: 'pending'
+          description: line
+            .replace(/^\d+\.\s*/, "")
+            .replace(/^-\s*/, "")
+            .trim(),
+          status: "pending",
         });
       }
     }
@@ -52,13 +55,13 @@ Generate a list of steps.`;
       steps.push({
         id: 1,
         description: `Analyze and execute: ${goal}`,
-        status: 'pending'
+        status: "pending",
       });
     }
 
     return {
       goal,
-      steps
+      steps,
     };
   }
 }

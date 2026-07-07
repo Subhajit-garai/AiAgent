@@ -6,11 +6,12 @@ import { ToolRegistry } from "./tools/ToolRegistry.js";
 import { FileTool } from "./tools/FileTool.js";
 import { Agent } from "./agent/Agent.js";
 import { logger } from "./utils/logger.js";
+import { Formatter } from "./agent/formatter.js";
 
 logger.info("--- Running AI Agent Demo ---");
 
 const provider = new GeminiProvider({
-  apiKey: "",
+  apiKey: "AIzaSyB4TyjqCDqGir78zkIzAm6hH5gNeSTj57Q",
 });
 const memory = new ConversationMemory();
 const tools = new ToolRegistry([new FileTool()]);
@@ -19,7 +20,9 @@ const agent = new Agent({
   name: "DemoAgent",
   provider,
   memory,
-  tools,
+  // tools,
+  formatter: new Formatter(memory, "as"),
+  planner: false,
 });
 
 logger.info(`Created Agent: ${agent.name}`);
@@ -33,5 +36,8 @@ logger.info(
 // Perform a quick verification of the agent run loop.
 // Note: Since LLMs are mocked in our setup, it should respond with:
 // "[Gemini gemini-2.5-flash] Response to: ..."
-const result = await agent.run("who is pm of india?");
+// const result = await agent.run("who is pm of india?");
+const result = await agent.run(" write a c program to swap 2 values(int).");
+
+// let formated_result = JSON.parse(result);
 logger.info(`\nFinal Agent Response:\n${result}`);

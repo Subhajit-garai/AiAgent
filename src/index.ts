@@ -2,6 +2,7 @@
 export * from "./agent/Agent.js";
 export * from "./agent/AgentManager.js";
 export * from "./agent/Planner.js";
+export * from "./agent/formatter.js";
 
 // LLM Provider exports
 export * from "./llm/Provider.js";
