@@ -1,4 +1,9 @@
-import { Provider, ChatMessage, GenerateOptions, GenerateResult } from './Provider.js';
+import {
+  Provider,
+  ChatMessage,
+  GenerateOptions,
+  GenerateResult,
+} from "./Provider.js";
 
 export interface OllamaConfig {
   baseURL?: string;
@@ -6,35 +11,53 @@ export interface OllamaConfig {
 }
 
 export class OllamaProvider implements Provider {
-  readonly id = 'ollama';
-  readonly name = 'Ollama (Local)';
-  
+  readonly id = "ollama";
+  readonly name = "Ollama (Local)";
+
   private baseURL: string;
   private defaultModel: string;
 
   constructor(config: OllamaConfig = {}) {
-    this.baseURL = config.baseURL || 'http://localhost:11434';
-    this.defaultModel = config.defaultModel || 'llama3';
+    this.baseURL = config.baseURL || "http://localhost:11434";
+    this.defaultModel = config.defaultModel || "llama3";
   }
 
-  async generate(prompt: string, options?: GenerateOptions): Promise<GenerateResult> {
-    return this.chat([{ role: 'user', content: prompt }], options);
+  async generate(
+    prompt: string,
+    options?: GenerateOptions,
+  ): Promise<GenerateResult> {
+    return this.chat([{ role: "user", content: prompt }], options);
   }
 
-  async chat(messages: ChatMessage[], options?: GenerateOptions): Promise<GenerateResult> {
-    // In a real implementation, you would perform a fetch request to Ollama's endpoint:
-    // const response = await fetch(`${this.baseURL}/api/chat`, { method: 'POST', body: JSON.stringify(...) });
-    
+  async chat(
+    messages: ChatMessage[],
+    options?: GenerateOptions,
+  ): Promise<GenerateResult> {
     // Skeleton implementation:
-    const lastUserMessage = [...messages].reverse().find(m => m.role === 'user')?.content || '';
-    
+
+    const response = await fetch(`${this.baseURL}/api/chat`, {
+      method: "POST",
+      body: JSON.stringify({
+        model: this.defaultModel,
+        messages: messages,
+        stream: false,
+      }),
+    });
+
+    let formated_responce = await response.json();
+    formated_responce = formated_responce.message.content;
+
     return {
-      text: `[Ollama ${this.defaultModel}] Response to: "${lastUserMessage}"`,
+      text: formated_responce,
       usage: {
-        promptTokens: messages.reduce((acc, m) => acc + m.content.length / 4, 0),
+        promptTokens: messages.reduce(
+          (acc, m) => acc + m.content.length / 4,
+          0,
+        ),
         completionTokens: 20,
-        totalTokens: messages.reduce((acc, m) => acc + m.content.length / 4, 0) + 20
-      }
+        totalTokens:
+          messages.reduce((acc, m) => acc + m.content.length / 4, 0) + 20,
+      },
     };
   }
 }

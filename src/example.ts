@@ -1,5 +1,5 @@
 // Example run if invoked directly
-import { fileURLToPath } from "url";
+
 import { GeminiProvider } from "./llm/GeminiProvider.js";
 import { ConversationMemory } from "./memory/ConversationMemory.js";
 import { ToolRegistry } from "./tools/ToolRegistry.js";
@@ -7,21 +7,27 @@ import { FileTool } from "./tools/FileTool.js";
 import { Agent } from "./agent/Agent.js";
 import { logger } from "./utils/logger.js";
 import { Formatter } from "./agent/formatter.js";
+import { OllamaProvider } from "./llm/OllamaProvider.js";
 
 logger.info("--- Running AI Agent Demo ---");
 
-const provider = new GeminiProvider({
-  apiKey: "AIzaSyB4TyjqCDqGir78zkIzAm6hH5gNeSTj57Q",
+// const provider = new GeminiProvider({
+//   apiKey: "[GCP_API_KEY]",
+// });
+
+const localProvider = new OllamaProvider({
+  defaultModel: "qwen3:8b",
 });
+
 const memory = new ConversationMemory();
 const tools = new ToolRegistry([new FileTool()]);
 
 const agent = new Agent({
   name: "DemoAgent",
-  provider,
+  provider: localProvider,
   memory,
   // tools,
-  formatter: new Formatter(memory, "as"),
+  formatter: new Formatter(memory, "#sg#"),
   planner: false,
 });
 
@@ -37,7 +43,7 @@ logger.info(
 // Note: Since LLMs are mocked in our setup, it should respond with:
 // "[Gemini gemini-2.5-flash] Response to: ..."
 // const result = await agent.run("who is pm of india?");
-const result = await agent.run(" write a c program to swap 2 values(int).");
+const result = await agent.run("who is first pm of india?");
 
 // let formated_result = JSON.parse(result);
 logger.info(`\nFinal Agent Response:\n${result}`);

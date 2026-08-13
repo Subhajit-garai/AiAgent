@@ -1,5 +1,5 @@
 export interface ChatMessage {
-  role: 'system' | 'user' | 'assistant' | 'tool';
+  role: "system" | "user" | "assistant" | "tool";
   content: string;
   name?: string;
 }
@@ -9,7 +9,7 @@ export interface GenerateOptions {
   maxTokens?: number;
   topP?: number;
   stop?: string[];
-  responseFormat?: 'text' | 'json';
+  responseFormat?: "text" | "json";
 }
 
 export interface GenerateResult {
@@ -25,7 +25,10 @@ export interface GenerateResult {
 export interface Provider {
   readonly id: string;
   readonly name: string;
-  
+
   generate(prompt: string, options?: GenerateOptions): Promise<GenerateResult>;
-  chat(messages: ChatMessage[], options?: GenerateOptions): Promise<GenerateResult>;
+  chat(
+    messages: ChatMessage[],
+    options?: GenerateOptions,
+  ): Promise<GenerateResult>;
 }

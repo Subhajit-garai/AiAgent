@@ -1,4 +1,4 @@
-import { Provider, ChatMessage } from "../llm/Provider.js";
+import { Provider } from "../llm/Provider.js";
 import { Memory } from "../memory/Memory.js";
 import { ToolRegistry } from "../tools/ToolRegistry.js";
 import { Planner, Plan } from "./Planner.js";
@@ -124,19 +124,24 @@ export class Agent {
       // let response: any;
       // response = { text: "i will help you" };
 
-      // logger.info("response ---->", response.text);
+      let final_answer = this.formatter?.getLLMResponseValue(
+        response.text,
+        "FINAL_ANS",
+      );
 
-      const match = response.text.match(/#sg#\s*([\s\S]*?)\s*#sg#/);
-      if (!match) throw new Error("match not found");
-
-      let ValidResponse = JSON.parse(match[1]);
+      let summary = this.formatter?.getLLMResponseValue(
+        response.text,
+        "SUMMARY",
+      );
+      let tool = this.formatter?.getLLMResponseValue(response.text, "TOOL");
+      let args = this.formatter?.getLLMResponseValue(response.text, "ARGS");
 
       // logger.info("ValidResponse ---->", ValidResponse);
 
-      if (ValidResponse.SUMMARY) {
+      if (summary) {
         await this.memory.addMessage({
           role: "assistant",
-          content: ValidResponse.SUMMARY,
+          content: summary,
         });
       }
 
@@ -151,9 +156,9 @@ export class Agent {
       // Simple regex parser to check if a tool call was requested.
       // E.g., Tool: tool_name, Args: { ... }
 
-      if (ValidResponse.TOOL != "null ") {
-        const toolCallMatch = ValidResponse.TOOL;
-        const argsMatch = ValidResponse.ARGS;
+      if (tool != "null" || tool != null) {
+        const toolCallMatch = tool;
+        const argsMatch = args;
 
         logger.info(`[Agent: ${this.name}] Tool call match:`, toolCallMatch);
         logger.info(`[Agent: ${this.name}] Args match:`, argsMatch);
@@ -190,8 +195,7 @@ export class Agent {
         } else {
           // No tool requested, agent finished or has given final answer
           logger.info(`[Agent: ${this.name}] Execution complete.`);
-
-          return ValidResponse.FINAL_ANS ? ValidResponse.FINAL_ANS : "None";
+          return final_answer ? final_answer : "None";
         }
       }
     }
