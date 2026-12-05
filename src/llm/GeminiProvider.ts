@@ -31,6 +31,13 @@ export class GeminiProvider implements Provider {
     return this.chat([{ role: "user", content: prompt }], options);
   }
 
+  async ListModels() {
+    const ai = new GoogleGenAI({ apiKey: this.apiKey });
+    const models = await ai.models.list();
+    models.page.map((model) => {
+      console.log("------->", model.name);
+    });
+  }
   async chat(
     messages: ChatMessage[],
     options?: GenerateOptions,
@@ -89,6 +96,7 @@ export class GeminiProvider implements Provider {
       systemParts.length > 0 ? systemParts.join("\n\n") : undefined;
 
     const ai = new GoogleGenAI({ apiKey: this.apiKey });
+
     const response = await ai.models.generateContent({
       model: this.defaultModel,
       contents,

@@ -9,6 +9,7 @@ export interface AgentConfig {
   name: string;
   provider: Provider;
   memory: Memory;
+  log?: boolean;
   tools?: ToolRegistry;
   planner?: boolean;
   formatter?: Formatter;
@@ -92,6 +93,7 @@ export class Agent {
         role: "system",
         content: `
        If any tool have then tool infomation will provided. if not then not need to call any tool.
+       argument names are strictly followed from tool json schema.
        how give output : 
         '#sg#' use this for start and end of json.
        #sg#
@@ -114,12 +116,13 @@ export class Agent {
 
     while (iterations < this.maxIterations) {
       iterations++;
+
       logger.info(
         `[Agent: ${this.name}] Reasoning iteration ${iterations}/${this.maxIterations}...`,
       );
 
       const history = await this.memory.getMessages();
-      const response = await this.provider.chat(history);
+      const response = await this.provider.chat(history); //  llm call
 
       // let response: any;
       // response = { text: "i will help you" };
@@ -138,13 +141,6 @@ export class Agent {
 
       // logger.info("ValidResponse ---->", ValidResponse);
 
-      if (summary) {
-        await this.memory.addMessage({
-          role: "assistant",
-          content: summary,
-        });
-      }
-
       // Save LLM's thought to memory
 
       logger.info(
@@ -157,38 +153,33 @@ export class Agent {
       // E.g., Tool: tool_name, Args: { ... }
 
       if (tool != "null" || tool != null) {
-        const toolCallMatch = tool;
-        const argsMatch = args;
+        logger.info(`[Agent: ${this.name}] Tool call match:`, tool);
+        logger.info(`[Agent: ${this.name}] Args match:`, args);
 
-        logger.info(`[Agent: ${this.name}] Tool call match:`, toolCallMatch);
-        logger.info(`[Agent: ${this.name}] Args match:`, argsMatch);
-
-        if (toolCallMatch && this.tools.has(toolCallMatch)) {
-          const toolName = toolCallMatch;
-          let args = {};
+        if (tool && this.tools.has(tool)) {
           try {
-            if (argsMatch) {
-              args = JSON.parse(argsMatch);
+            if (args) {
+              args = JSON.parse(args);
             }
           } catch (e) {
-            logger.warn(`Failed to parse tool arguments: ${argsMatch}`);
+            logger.warn(`Failed to parse tool arguments: ${args}`);
           }
 
           logger.info(
-            `[Agent: ${this.name}] Executing tool: ${toolName} with args:`,
+            `[Agent: ${this.name}] Executing tool: ${tool} with args:`,
             args,
           );
           try {
-            const toolResult = await this.tools.execute(toolName, args);
+            const toolResult = await this.tools.execute(tool, args);
             await this.memory.addMessage({
               role: "tool",
-              name: toolName,
+              name: tool,
               content: JSON.stringify(toolResult),
             });
           } catch (err: any) {
             await this.memory.addMessage({
               role: "tool",
-              name: toolName,
+              name: tool,
               content: `Error executing tool: ${err.message}`,
             });
           }
@@ -196,6 +187,15 @@ export class Agent {
           // No tool requested, agent finished or has given final answer
           logger.info(`[Agent: ${this.name}] Execution complete.`);
           return final_answer ? final_answer : "None";
+        }
+
+        //  add final summry
+
+        if (summary) {
+          await this.memory.addMessage({
+            role: "assistant",
+            content: summary,
+          });
         }
       }
     }

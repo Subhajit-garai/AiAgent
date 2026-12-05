@@ -1,3 +1,4 @@
+import logger from "@/utils/logger.js";
 import {
   Provider,
   ChatMessage,
@@ -44,8 +45,11 @@ export class OllamaProvider implements Provider {
       }),
     });
 
+    logger.debug("defaultModel", this.defaultModel);
+    logger.debug("formated_responce", JSON.stringify(response));
+
     let formated_responce = await response.json();
-    formated_responce = formated_responce.message.content;
+    formated_responce = formated_responce?.message?.content;
 
     return {
       text: formated_responce,

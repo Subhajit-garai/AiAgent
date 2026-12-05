@@ -8,42 +8,53 @@ import { Agent } from "./agent/Agent.js";
 import { logger } from "./utils/logger.js";
 import { Formatter } from "./agent/formatter.js";
 import { OllamaProvider } from "./llm/OllamaProvider.js";
+import "dotenv/config";
 
 logger.info("--- Running AI Agent Demo ---");
 
-// const provider = new GeminiProvider({
-//   apiKey: "[GCP_API_KEY]",
-// });
+const provider = new GeminiProvider({
+  apiKey: process.env.GEMINI_API_KEY,
+  defaultModel: "gemini-flash-latest",
+});
+
+// provider.ListModels();
 
 const localProvider = new OllamaProvider({
-  defaultModel: "qwen3:8b",
+  defaultModel: "qwen3.5:4b", //qwen3.5:4b
 });
 
 const memory = new ConversationMemory();
 const tools = new ToolRegistry([new FileTool()]);
 
-const agent = new Agent({
-  name: "DemoAgent",
-  provider: localProvider,
-  memory,
-  // tools,
-  formatter: new Formatter(memory, "#sg#"),
-  planner: false,
-});
+if (false) {
+  let arg = {
+    operation: "write",
+    filePath: "first_pm_of_india.txt",
+    content: "Jawaharlal Nehru was the first Prime Minister of India.",
+  };
 
-logger.info(`Created Agent: ${agent.name}`);
-logger.info(
-  `Available Tools: ${tools
-    .getAll()
-    .map((t) => t.name)
-    .join(", ")}`,
-);
+  tools.execute("file_tool", arg);
+} else {
+  const agent = new Agent({
+    name: "DemoAgent",
+    provider: provider,
+    memory,
+    tools,
+    formatter: new Formatter(memory, "#sg#"),
+    planner: false,
+  });
 
-// Perform a quick verification of the agent run loop.
-// Note: Since LLMs are mocked in our setup, it should respond with:
-// "[Gemini gemini-2.5-flash] Response to: ..."
-// const result = await agent.run("who is pm of india?");
-const result = await agent.run("who is first pm of india?");
+  logger.info("used model", provider.name);
 
-// let formated_result = JSON.parse(result);
-logger.info(`\nFinal Agent Response:\n${result}`);
+  logger.info(`Created Agent: ${agent.name}`);
+  logger.info(
+    `Available Tools: ${tools
+      .getAll()
+      .map((t) => t.name)
+      .join(", ")}`,
+  );
+
+  const result = await agent.run("who is first pm of india? and save it.");
+
+  logger.info(`\nFinal Agent Response:\n${result}`);
+}

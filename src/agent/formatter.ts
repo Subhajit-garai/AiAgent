@@ -19,7 +19,7 @@ export class Formatter {
   getLLMResponseValue(text: string, key: string): string | null {
     const patternKey = `${this.key}\\s*([\\s\\S]*?)\\s*${this.key}`;
     const regex = new RegExp(patternKey);
-    const match = text.match(regex);
+    const match = text?.match(regex);
 
     if (!match) {
       return null;

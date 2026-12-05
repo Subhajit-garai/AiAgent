@@ -1,4 +1,4 @@
-import { Tool } from './Tool.js';
+import { Tool } from "./Tool.js";
 
 export class ToolRegistry {
   private tools: Map<string, Tool> = new Map();
@@ -25,10 +25,10 @@ export class ToolRegistry {
   }
 
   getSchemas(): any[] {
-    return this.getAll().map(tool => ({
+    return this.getAll().map((tool) => ({
       name: tool.name,
       description: tool.description,
-      parameters: tool.parameters
+      parameters: tool.parameters,
     }));
   }
 
